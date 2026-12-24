@@ -1,5 +1,5 @@
 /* My Daily Tracker V3 - Service Worker (GitHub Pages Subdirectory Safe) */
-const CACHE_VERSION = 'mdt-v3.0.0';
+const CACHE_VERSION = 'mdt-v3.0.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
