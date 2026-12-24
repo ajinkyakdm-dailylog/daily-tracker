@@ -1,4 +1,4 @@
-# My Daily Tracker — V3 (`v3.0.0`)
+# My Daily Tracker — V3 (`v3.0.2`)
 
 An offline-first, privacy-focused, Android-first Progressive Web App (PWA) for personal daily planning, Indian food & nutrition tracking, health metrics, exercise, work shifts (including overnight shifts), study & skill sessions, habits, goals, smart local insights, and full JSON/CSV backup.
 
@@ -6,9 +6,11 @@ An offline-first, privacy-focused, Android-first Progressive Web App (PWA) for p
 
 ## Version & Release Notes
 
-- **Current Version:** `3.0.0` (IndexedDB Schema `v3`, Cache `mdt-v3.0.0`)
+- **Current Version:** `3.0.2` (IndexedDB Schema `v3`, Cache `mdt-v3.0.2`)
 
 ### Release History
+- **v3.0.2 — Food & Nutrition Hardening:** Added error boundary + module-load guard for Food & Nutrition, preserved selected Meal Category and typed input across re-renders, fixed gram/ml fallback scaling (`100g dal` no longer multiplies by 100 bowls), resolved rounding drift on draft `+/-` buttons, added alias search to Foods & Recipes filter, auto-moved newly created custom foods from Unknown into Meal Draft, and bumped cache to `mdt-v3.0.2`.
+- **v3.0.1 — Patch & Packaging Fix:** Fixed natural-language split regex in `nutrition.js` (line 125), confirmed clean CSV newline/quote escaping in `reports.js` (lines 140 and 197), restored `manifest.webmanifest` and `icon.svg` so all 15 precached files are included, and bumped cache version to `mdt-v3.0.2`.
 - **V1 — Core Application:** Dashboard, Offline Indian Food Database & Natural-Language Nutrition Calculator, Health Tracker, Exercise Tracker, Work Shift Tracker (with overnight shift calculation), Study & Skill Tracker, IndexedDB primary storage, JSON/CSV Backup & Restore, PWA installation.
 - **V2 — Smart Features:** Smart Daily Planner (priorities, recurrence, overdue carry-forward with confirmation, reusable templates), Configurable Reminders with in-app fallback & deduplication, Independent Habit & Streak Tracker (neutral missed-day history), Goals & Milestones, Local Rule-Based Smart Insights Engine.
 - **V3 — Advanced Features:** Multi-period Reports & Analytics (Daily/Weekly/Monthly/Custom range with previous-period comparisons), Customizable Dashboard Widgets, Safe one-time `localStorage` migration with verification, Enhanced JSON Import validation/preview/duplicate detection (Merge vs Replace), Locally bundled Canvas 2D charting library (`charts.js`), Service Worker update notification banner.
@@ -49,20 +51,20 @@ An offline-first, privacy-focused, Android-first Progressive Web App (PWA) for p
 Prepared for: `https://YOUR-USERNAME.github.io/personal-daily-tracker/`
 
 ### Initial Upload (Android Browser)
-1. Unzip `my-daily-tracker-v3.zip` on your Android phone (using Files by Google or your built-in file manager).
+1. Unzip `my-daily-tracker-v3.0.2.zip` on your Android phone (using Files by Google or your built-in file manager).
 2. Open Chrome on Android and sign in to [github.com](https://github.com).
 3. Tap **+** (top-right) → **New repository**.
 4. Name it `personal-daily-tracker`, set visibility to **Public** (required for free GitHub Pages), and tap **Create repository**.
 5. On the repository page, tap **uploading an existing file**.
 6. Select all 15 files inside the unzipped `my-daily-tracker-v3` folder (`index.html`, `styles.css`, `app.js`, `db.js`, `food-database.js`, `nutrition.js`, `charts.js`, `planner.js`, `reminders.js`, `insights.js`, `reports.js`, `manifest.webmanifest`, `sw.js`, `icon.svg`, `README.md`).
-7. Enter commit message `Initial deploy v3.0.0` and tap **Commit changes**.
+7. Enter commit message `Initial deploy v3.0.1` and tap **Commit changes**.
 8. Go to **Settings** → **Pages** → under **Build and deployment**, select **Deploy from a branch**, choose **main** and **/ (root)**, then tap **Save**.
 9. Wait 1–2 minutes and open `https://YOUR-USERNAME.github.io/personal-daily-tracker/`.
 
 ### Updating Files Later From Android
 1. Open your repository on GitHub in Android Chrome.
 2. Tap **Add file** → **Upload files**, upload the modified files (keeping exact filenames), and commit.
-3. Bump `CACHE_VERSION` inside `sw.js` (e.g., `mdt-v3.0.1`) so installed PWAs detect the update and display the **Update Now** banner.
+3. Bump `CACHE_VERSION` inside `sw.js` (e.g., `mdt-v3.0.2`) so installed PWAs detect the update and display the **Update Now** banner.
 
 ---
 

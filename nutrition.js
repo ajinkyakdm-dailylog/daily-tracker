@@ -99,31 +99,37 @@
   }
 
   function computeScaleForUnit(qty, unit, food) {
-    if (!unit) return qty;
+    if (!unit) return { scale: qty, warning: null };
     const u = unit.toLowerCase();
-    // If user entered grams/ml and servingDesc mentions e.g. 100g, 150g, 250ml, 40g, 50g
     if (u === 'g' || u === 'gm' || u === 'gms' || u === 'gram' || u === 'grams') {
-      const m = (food.servingDesc || '').match(/(\d+)\s*g/i);
+      const m = (food.servingDesc || '').match(/(\d+(?:\.\d+)?)\s*g/i);
       if (m && Number(m[1]) > 0) {
-        return qty / Number(m[1]);
+        return { scale: qty / Number(m[1]), warning: null };
       }
+      return {
+        scale: 1,
+        warning: `No gram weight for standard serving (${food.servingDesc || food.defaultUnit}); showing 1 serving instead of ${qty}g. Adjust manually or edit food.`
+      };
     }
     if (u === 'ml') {
-      const m = (food.servingDesc || '').match(/(\d+)\s*ml/i);
+      const m = (food.servingDesc || '').match(/(\d+(?:\.\d+)?)\s*ml/i);
       if (m && Number(m[1]) > 0) {
-        return qty / Number(m[1]);
+        return { scale: qty / Number(m[1]), warning: null };
       }
+      return {
+        scale: 1,
+        warning: `No ml volume for standard serving (${food.servingDesc || food.defaultUnit}); showing 1 serving instead of ${qty}ml. Adjust manually or edit food.`
+      };
     }
-    if (u === 'small') return qty * 0.75;
-    if (u === 'large') return qty * 1.3;
-    return qty;
+    if (u === 'small') return { scale: qty * 0.75, warning: null };
+    if (u === 'large') return { scale: qty * 1.3, warning: null };
+    return { scale: qty, warning: null };
   }
 
   function parseNaturalInput(text, customList) {
     const catalog = getMergedCatalog(customList);
     const segments = String(text || '')
-      .split(/,|
-|\+|and/i)
+      .split(/,|\n|\+|\band\b/i)
       .map((s) => s.trim())
       .filter(Boolean);
 
@@ -171,17 +177,28 @@
           unknown: true
         });
       } else {
-        const scale = computeScaleForUnit(qty, unit, match);
+        const { scale, warning } = computeScaleForUnit(qty, unit, match);
+        const effQty = warning ? 1 : qty;
+        const effUnit = warning ? (match.defaultUnit || 'serving') : (unit || match.defaultUnit || 'serving');
+        const cals = Math.round(match.calories * scale);
+        const prot = Math.round(match.protein * scale * 10) / 10;
+        const crb = Math.round((match.carbs || 0) * scale * 10) / 10;
+        const ft = Math.round((match.fat || 0) * scale * 10) / 10;
         parsedItems.push({
           foodId: match.id,
           name: match.name,
-          quantity: qty,
-          unit: unit || match.defaultUnit || 'serving',
+          quantity: effQty,
+          unit: effUnit,
           servingDesc: match.servingDesc || '',
-          calories: Math.round(match.calories * scale),
-          protein: Math.round(match.protein * scale * 10) / 10,
-          carbs: Math.round((match.carbs || 0) * scale * 10) / 10,
-          fat: Math.round((match.fat || 0) * scale * 10) / 10,
+          calories: cals,
+          protein: prot,
+          carbs: crb,
+          fat: ft,
+          unitCalories: cals / Math.max(0.01, effQty),
+          unitProtein: prot / Math.max(0.01, effQty),
+          unitCarbs: crb / Math.max(0.01, effQty),
+          unitFat: ft / Math.max(0.01, effQty),
+          unitWarning: warning,
           approximate: true,
           unknown: false
         });

@@ -4,7 +4,7 @@
 
   const DB_NAME = 'MyDailyTrackerDB';
   const DB_VERSION = 3;
-  const APP_VERSION = '3.0.0';
+  const APP_VERSION = '3.0.2';
 
   const STORES = [
     'settings',

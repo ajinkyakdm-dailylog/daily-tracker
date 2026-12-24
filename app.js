@@ -11,6 +11,9 @@
     plannerSearch: '',
     foodSubTab: 'log',
     foodDate: null,
+    foodMealCat: 'Breakfast',
+    foodNaturalText: '',
+    foodCatalogFilter: '',
     foodDraftItems: [],
     foodUnknownItems: [],
     healthChartMetric: 'weight',
@@ -846,6 +849,21 @@
 
   // ---------- 3. FOOD DIARY & NUTRITION VIEW ----------
   function renderFood(el) {
+    if (!global.MDT_NUTRITION || !global.MDT_FOOD_DB) {
+      el.innerHTML = `
+        <div class="card">
+          <div class="notice notice-danger">
+            <strong>Food module failed to load.</strong><br>
+            This usually happens when an older Service Worker cache is active or <code>nutrition.js</code> / <code>food-database.js</code> is missing or outdated.
+            Clear site data for this app (or tap Update Now if shown) and reload.
+          </div>
+          <button id="btnForceReloadFood" class="btn btn-primary btn-block" type="button">Reload App</button>
+        </div>
+      `;
+      const btn = document.getElementById('btnForceReloadFood');
+      if (btn) btn.onclick = () => window.location.reload();
+      return;
+    }
     const date = state.foodDate || todayStr();
     state.foodDate = date;
     const catalog = global.MDT_NUTRITION.getMergedCatalog(state.data.foodCustom);
@@ -894,12 +912,12 @@
           <div class="form-group">
             <label class="form-label">Meal Category</label>
             <select id="foodMealCat" class="select">
-              ${global.MDT_FOOD_DB.MEAL_CATEGORIES.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
+              ${global.MDT_FOOD_DB.MEAL_CATEGORIES.map((m) => `<option value="${esc(m)}" ${state.foodMealCat === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
             <label class="form-label">Type or speak foods (e.g., "2 chapati, 1 banana, 1 bowl dal")</label>
-            <textarea id="foodNaturalInput" class="textarea" placeholder="2 chapati, 1 banana, 1 bowl dal"></textarea>
+            <textarea id="foodNaturalInput" class="textarea" placeholder="2 chapati, 1 banana, 1 bowl dal">${esc(state.foodNaturalText)}</textarea>
           </div>
           <div class="form-row" style="margin-bottom:10px;">
             <button id="btnParseFood" class="btn btn-primary" type="button">Analyze Foods</button>
@@ -939,6 +957,7 @@
                   <div class="list-main">
                     <div class="list-title">${esc(it.name)}</div>
                     <div class="muted small">${it.quantity} ${esc(it.unit)} • ~${it.calories} kcal • ${it.protein}g P</div>
+                    ${it.unitWarning ? `<div class="small" style="color:var(--warn);margin-top:2px;">⚠ ${esc(it.unitWarning)}</div>` : ''}
                   </div>
                   <div class="list-actions">
                     <button class="btn btn-sm btn-secondary" data-draft-qty="${idx}" data-delta="-0.5" type="button">-</button>
@@ -1021,11 +1040,11 @@
             <button id="btnNewCustomFood" class="btn btn-sm btn-primary" type="button">+ Custom Food / Recipe</button>
           </div>
           <div class="form-group">
-            <input id="catalogFilter" class="input" type="search" placeholder="Filter foods by name or category...">
+            <input id="catalogFilter" class="input" type="search" placeholder="Filter by name, alias (roti, dahi...), or category..." value="${esc(state.foodCatalogFilter)}">
           </div>
           <div id="catalogList">
             ${catalog.map((f) => `
-              <div class="list-item" data-cname="${esc((f.name + ' ' + f.category).toLowerCase())}">
+              <div class="list-item" data-cname="${esc((f.name + ' ' + f.category + ' ' + (f.aliases || []).join(' ')).toLowerCase())}">
                 <div class="list-main">
                   <div class="list-title">${esc(f.name)} <span class="badge badge-muted">${esc(f.category)}</span></div>
                   <div class="muted small">${esc(f.servingDesc || f.defaultUnit)} • ~${f.calories} kcal • ${f.protein}g P</div>
@@ -1054,12 +1073,27 @@
     };
 
     if (state.foodSubTab === 'log') {
+      const mealCatEl = document.getElementById('foodMealCat');
+      if (mealCatEl) {
+        mealCatEl.onchange = () => { state.foodMealCat = mealCatEl.value; };
+      }
+      const natEl = document.getElementById('foodNaturalInput');
+      if (natEl) {
+        natEl.oninput = () => { state.foodNaturalText = natEl.value; };
+      }
       document.getElementById('btnParseFood').onclick = () => {
         const txt = document.getElementById('foodNaturalInput').value.trim();
         if (!txt) return showToast('Enter food items like "2 chapati, 1 bowl dal"');
         const res = global.MDT_NUTRITION.parseNaturalInput(txt, state.data.foodCustom);
         state.foodDraftItems.push(...res.parsedItems);
         state.foodUnknownItems = res.unknownItems;
+        if (!res.unknownItems.length) {
+          state.foodNaturalText = '';
+          showToast(`Added ${res.parsedItems.length} item(s) to draft`);
+        } else {
+          state.foodNaturalText = txt;
+          showToast(`Parsed ${res.parsedItems.length}; ${res.unknownItems.length} unknown flagged`);
+        }
         renderFood(el);
       };
 
@@ -1091,7 +1125,9 @@
             if (food) {
               state.foodDraftItems.push({
                 foodId: food.id, name: food.name, quantity: 1, unit: food.defaultUnit || 'serving',
-                calories: food.calories, protein: food.protein, carbs: food.carbs || 0, fat: food.fat || 0, approximate: true
+                calories: food.calories, protein: food.protein, carbs: food.carbs || 0, fat: food.fat || 0,
+                unitCalories: food.calories, unitProtein: food.protein, unitCarbs: food.carbs || 0, unitFat: food.fat || 0,
+                approximate: true
               });
               searchBox.value = '';
               autoBox.classList.add('hidden');
@@ -1107,7 +1143,9 @@
           if (food) {
             state.foodDraftItems.push({
               foodId: food.id, name: food.name, quantity: 1, unit: food.defaultUnit || 'serving',
-              calories: food.calories, protein: food.protein, carbs: food.carbs || 0, fat: food.fat || 0, approximate: true
+              calories: food.calories, protein: food.protein, carbs: food.carbs || 0, fat: food.fat || 0,
+              unitCalories: food.calories, unitProtein: food.protein, unitCarbs: food.carbs || 0, unitFat: food.fat || 0,
+              approximate: true
             });
             renderFood(el);
           }
@@ -1118,7 +1156,7 @@
         b.onclick = () => {
           const idx = Number(b.getAttribute('data-add-unknown'));
           const u = state.foodUnknownItems[idx];
-          if (u) openCustomFoodModal({ name: u.queryName, defaultUnit: u.unit });
+          if (u) openCustomFoodModal({ name: u.queryName, defaultUnit: u.unit }, idx, u.quantity || 1);
         };
       });
 
@@ -1129,11 +1167,16 @@
           const it = state.foodDraftItems[idx];
           if (!it) return;
           const oldQty = it.quantity || 1;
+          if (it.unitCalories === undefined) it.unitCalories = it.calories / Math.max(0.01, oldQty);
+          if (it.unitProtein === undefined) it.unitProtein = it.protein / Math.max(0.01, oldQty);
+          if (it.unitCarbs === undefined) it.unitCarbs = (it.carbs || 0) / Math.max(0.01, oldQty);
+          if (it.unitFat === undefined) it.unitFat = (it.fat || 0) / Math.max(0.01, oldQty);
           const newQty = Math.max(0.5, Math.round((oldQty + delta) * 10) / 10);
-          const ratio = newQty / oldQty;
           it.quantity = newQty;
-          it.calories = Math.round(it.calories * ratio);
-          it.protein = Math.round(it.protein * ratio * 10) / 10;
+          it.calories = Math.round(it.unitCalories * newQty);
+          it.protein = Math.round(it.unitProtein * newQty * 10) / 10;
+          it.carbs = Math.round(it.unitCarbs * newQty * 10) / 10;
+          it.fat = Math.round(it.unitFat * newQty * 10) / 10;
           renderFood(el);
         };
       });
@@ -1146,7 +1189,7 @@
       });
 
       const btnClear = document.getElementById('btnClearDraft');
-      if (btnClear) btnClear.onclick = () => { state.foodDraftItems = []; state.foodUnknownItems = []; renderFood(el); };
+      if (btnClear) btnClear.onclick = () => { state.foodDraftItems = []; state.foodUnknownItems = []; state.foodNaturalText = ''; renderFood(el); };
 
       const btnSaveMeal = document.getElementById('btnSaveMealEntry');
       if (btnSaveMeal) {
@@ -1160,6 +1203,7 @@
           });
           state.foodDraftItems = [];
           state.foodUnknownItems = [];
+          state.foodNaturalText = '';
           showToast(`Logged ${meal} to diary`);
           await refreshAndRender();
         };
@@ -1241,12 +1285,15 @@
     } else if (state.foodSubTab === 'catalog') {
       document.getElementById('btnNewCustomFood').onclick = () => openCustomFoodModal(null);
       const cf = document.getElementById('catalogFilter');
-      cf.oninput = () => {
+      const applyCatalogFilter = () => {
         const q = cf.value.trim().toLowerCase();
+        state.foodCatalogFilter = cf.value;
         el.querySelectorAll('#catalogList [data-cname]').forEach((row) => {
           row.classList.toggle('hidden', q && !row.getAttribute('data-cname').includes(q));
         });
       };
+      cf.oninput = applyCatalogFilter;
+      if (state.foodCatalogFilter) applyCatalogFilter();
       el.querySelectorAll('[data-edit-food]').forEach((b) => {
         b.onclick = () => {
           const food = catalog.find((x) => x.id === b.getAttribute('data-edit-food'));
@@ -1256,7 +1303,7 @@
     }
   }
 
-  function openCustomFoodModal(existing) {
+  function openCustomFoodModal(existing, unknownIndex, unknownQty) {
     const f = existing || { name: '', category: 'Custom', defaultUnit: 'serving', servingDesc: '1 serving', calories: '', protein: '', carbs: 0, fat: 0, type: 'custom' };
     openModal(f.id ? 'Edit Food Nutrition' : 'Add Custom Food / Recipe', `
       <div class="form-group">
@@ -1320,6 +1367,25 @@
             carbs: f.carbs || 0,
             fat: f.fat || 0
           });
+          if (typeof unknownIndex === 'number' && unknownIndex >= 0 && state.foodUnknownItems[unknownIndex]) {
+            const q = Number(unknownQty) > 0 ? Number(unknownQty) : 1;
+            state.foodUnknownItems.splice(unknownIndex, 1);
+            state.foodDraftItems.push({
+              foodId: id,
+              name,
+              quantity: q,
+              unit: document.getElementById('cfUnit').value.trim() || 'serving',
+              calories: Math.round(cal * q),
+              protein: Math.round(prot * q * 10) / 10,
+              carbs: Math.round((f.carbs || 0) * q * 10) / 10,
+              fat: Math.round((f.fat || 0) * q * 10) / 10,
+              unitCalories: cal,
+              unitProtein: prot,
+              unitCarbs: f.carbs || 0,
+              unitFat: f.fat || 0,
+              approximate: true
+            });
+          }
           closeModal();
           showToast(`Saved "${name}" to offline food database`);
           await refreshAndRender();
@@ -2591,20 +2657,35 @@
   function renderCurrentView() {
     const el = document.getElementById('mainContent');
     if (!el) return;
-    switch (state.view) {
-      case 'dashboard': renderDashboard(el); break;
-      case 'planner': renderPlanner(el); break;
-      case 'food': renderFood(el); break;
-      case 'health': renderHealth(el); break;
-      case 'activity': renderActivity(el); break;
-      case 'work': renderWork(el); break;
-      case 'study': renderStudy(el); break;
-      case 'habits': renderHabits(el); break;
-      case 'goals': renderGoals(el); break;
-      case 'reports': renderReports(el); break;
-      case 'backup': renderBackup(el); break;
-      case 'settings': renderSettings(el); break;
-      default: renderDashboard(el);
+    try {
+      switch (state.view) {
+        case 'dashboard': renderDashboard(el); break;
+        case 'planner': renderPlanner(el); break;
+        case 'food': renderFood(el); break;
+        case 'health': renderHealth(el); break;
+        case 'activity': renderActivity(el); break;
+        case 'work': renderWork(el); break;
+        case 'study': renderStudy(el); break;
+        case 'habits': renderHabits(el); break;
+        case 'goals': renderGoals(el); break;
+        case 'reports': renderReports(el); break;
+        case 'backup': renderBackup(el); break;
+        case 'settings': renderSettings(el); break;
+        default: renderDashboard(el);
+      }
+    } catch (err) {
+      console.error('View render error:', state.view, err);
+      el.innerHTML = `
+        <div class="card">
+          <div class="notice notice-danger">
+            <strong>Could not load "${esc(VIEW_TITLES[state.view] || state.view)}".</strong><br>
+            <span class="small">${esc(err && err.message ? err.message : String(err))}</span>
+          </div>
+          <button id="btnRecoverReload" class="btn btn-primary btn-block" type="button">Reload App</button>
+        </div>
+      `;
+      const btn = document.getElementById('btnRecoverReload');
+      if (btn) btn.onclick = () => window.location.reload();
     }
   }
 
