@@ -1,0 +1,25 @@
+{
+  "name": "My Daily Tracker",
+  "short_name": "DailyTracker",
+  "description": "Offline-first Android personal management PWA for planning, Indian food nutrition, health, exercise, work shifts, study, habits, goals, and analytics.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f766e",
+  "categories": [
+    "productivity",
+    "health",
+    "lifestyle",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
